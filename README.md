@@ -1,7 +1,7 @@
 # DMZ
 DMZ pi hub
 
-> **AI disclosure:** this DMZ implementation was heavily AI-assisted. I used it to explore how we can Design mitm
+> **AI disclosure:** this DMZ implementation was heavily AI-assisted. I used it to explore how we can Design DMZ
 
 Receives Pico W data, puts it in a SQLite queue and forwards it to the MITM Worker. No MQTT here, only the Worker.
 
