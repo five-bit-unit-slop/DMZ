@@ -1,0 +1,15 @@
+[Unit]
+Description=DMZ pi hub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=espress0
+WorkingDirectory=/home/espress0/DMZ
+EnvironmentFile=/home/espress0/DMZ/dmz.env
+ExecStart=/usr/bin/python3 /home/espress0/DMZ/main.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
