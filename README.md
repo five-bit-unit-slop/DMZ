@@ -28,8 +28,10 @@ Or copy `dmz.env.example` to `dmz.env`, fill it in and use the systemd service.
 ## systemd
 
 ```bash
-sudo cp dmz.service /etc/systemd/system/dmz.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now dmz
-sudo journalctl -u dmz -f
+mkdir -p ~/.config/systemd/user
+cp dmz.service ~/.config/systemd/user/dmz.service
+systemctl --user daemon-reload
+systemctl --user enable --now dmz
+sudo loginctl enable-linger $USER # start on boot without logging in
+systemctl --user status dmz
 ```
