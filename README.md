@@ -1,9 +1,16 @@
 # DMZ
 DMZ pi hub
 
-> **AI disclosure:** this DMZ implementation was heavily AI-assisted. I used it to explore what the coding agent can do. Don't read it as my normal hand-written style.
+> **AI disclosure:** this DMZ implementation was heavily AI-assisted. I used it to explore what the coding agent can do.
 
 Receives Pico W data, puts it in a SQLite queue and forwards it to the MITM Worker. No MQTT here, only the Worker.
+
+## layout
+
+```text
+app/       flask routes, sqlite queue, worker forwarder, bluetooth
+deploy/    systemd unit, env example, bluez drop-in
+```
 
 ## run
 
@@ -11,10 +18,10 @@ Receives Pico W data, puts it in a SQLite queue and forwards it to the MITM Work
 pip install -r requirements.txt
 export MITM_BASE_URL=https://mitm-server.5bus.workers.dev
 export HUB_TOKEN=5bus_h_...
-python main.py
+python app/main.py
 ```
 
-Or copy `dmz.env.example` to `dmz.env`, fill it in and use the systemd service.
+Or copy `deploy/dmz.env.example` to `dmz.env`, fill it in and use the systemd service.
 
 ## routes
 
@@ -42,7 +49,7 @@ BlueZ 5.82 op Debian 13 maakt pas een SDP socket als `bluetoothd` met `--compat`
 
 ```bash
 sudo mkdir -p /etc/systemd/system/bluetooth.service.d
-sudo cp bluetooth-compat.conf /etc/systemd/system/bluetooth.service.d/compat.conf
+sudo cp deploy/bluetooth-compat.conf /etc/systemd/system/bluetooth.service.d/compat.conf
 sudo systemctl daemon-reload
 sudo systemctl restart bluetooth
 ls -l /run/sdp
@@ -88,7 +95,7 @@ threading.Thread(target=bt_lezer, daemon=True).start()
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp dmz.service ~/.config/systemd/user/dmz.service
+cp deploy/dmz.service ~/.config/systemd/user/dmz.service
 systemctl --user daemon-reload
 systemctl --user enable --now dmz
 sudo loginctl enable-linger $USER # start on boot without logging in
