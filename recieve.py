@@ -6,6 +6,8 @@ import uuid
 
 from flask import request, jsonify
 
+import bt_send
+
 BASE_URL = os.environ.get("MITM_BASE_URL", "https://mitm-server.5bus.workers.dev").rstrip("/")
 HUB_TOKEN = os.environ.get("HUB_TOKEN", "")
 DB_PATH = os.environ.get("DMZ_DB", "queue.db")
@@ -69,5 +71,7 @@ def receive_sensor():
         return jsonify({"error": "Queue failed"}), 500
     finally:
         conn.close()
+
+    bt_send.publish(data) # ook naar de tkinter app als die luistert
 
     return jsonify({"status": "queued"}), 200

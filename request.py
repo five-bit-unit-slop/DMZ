@@ -2,6 +2,7 @@ import sqlite3
 
 from flask import jsonify
 
+import bt_send
 import send
 from recieve import DB_PATH, HUB_TOKEN
 
@@ -18,6 +19,7 @@ def health_check():
     return jsonify({
         "status": "online",
         "forwarding": bool(HUB_TOKEN),
+        "bluetooth": {"enabled": bt_send.BT_ENABLED, "client": bt_send.BT_CLIENT},
         "queue": {"pending": pending, "failed": failed},
         "last_forward": send.LAST_FORWARD
     }), 200
