@@ -1,0 +1,6 @@
+{
+	"MQTT_ADDRESS": "192.168.103.5",
+	"MQTT_USER": "user",
+	"MQTT_PASSWORD": "12345678",
+	"MQTT_TOPIC": "home/+/+"
+}
