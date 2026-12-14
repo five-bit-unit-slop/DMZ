@@ -1,5 +1,7 @@
 import json
+import socket
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -8,9 +10,54 @@ from datetime import datetime, timezone
 
 config = json.load(open("config.json")) # zelfde config als dmz.py
 
+DISCOVERY_MAGIC = b"DMZ_DISCOVER_V1"
+DISCOVERY_PORT = 5005
+
 metingen = {} # laatste waarde per sensor, groeit dus nooit
 laatste = {} # vorige waarde, voor de rising edge van de pir
 laatste_post = time.time()
+
+
+def discovery_server(): # pico vraagt waar de dmz is, wij antwoorden met ons ip
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("", DISCOVERY_PORT))
+    except OSError as e:
+        print("[DISCOVERY] starten lukt niet:", e)
+        return
+
+    print("[DISCOVERY] luistert op udp/" + str(DISCOVERY_PORT))
+
+    while True:
+        try:
+            data, adres = sock.recvfrom(1024)
+        except OSError as e:
+            print("[DISCOVERY] lezen lukt niet:", e)
+            continue
+
+        if data.strip() != DISCOVERY_MAGIC:
+            continue
+
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+        try:
+            probe.connect(adres) # geen data, alleen kijken welk ip we naar de pico sturen
+            ip = probe.getsockname()[0]
+        except OSError:
+            continue
+        finally:
+            probe.close()
+
+        if ip.startswith("127."): # loopback helpt de pico niet
+            continue
+
+        try:
+            sock.sendto(json.dumps({"service": "dmz", "ip": ip, "mqtt_port": 1883}).encode("utf-8"), adres)
+            print("[DISCOVERY]", adres[0], "->", ip)
+        except OSError as e:
+            print("[DISCOVERY] antwoorden lukt niet:", e)
 
 
 def luisteren():
@@ -135,6 +182,7 @@ def verwerk(line):
 def main():
     global laatste_post
 
+    threading.Thread(target=discovery_server, daemon=True).start()
     sub = luisteren()
 
     for line in sub.stdout:

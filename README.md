@@ -59,6 +59,15 @@ python3 bridge.py
 
 De systemd units staan in `deploy/` (`dmz.service`, `mqtt-bridge.service`).
 
+## pico vindt de broker
+
+`bridge.py` luistert ook op udp/5005. De pico broadcast `DMZ_DISCOVER_V1` en krijgt het ip terug van de interface waar de vraag binnenkwam, dus een nieuw dhcp-ip van de pi maakt niet uit. Testen:
+
+```bash
+python3 testing/discovery_probe.py                    # broadcast
+python3 testing/discovery_probe.py 10.60.0.116        # naar een specifiek ip
+```
+
 ## nog doen
 
 - meerdere pico's onboarden: nu 1 naam per keer
