@@ -1,9 +1,0 @@
-{
-	"base_url": "https://mitm-server.5bus.workers.dev",
-	"hub_token": "5bus_h_replace_me",
-	"db_path": "queue.db",
-	"bt_enabled": false,
-	"bt_channel": 1,
-	"bt_allowed_mac": "",
-	"bt_key": ""
-}

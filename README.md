@@ -1,107 +1,56 @@
 # DMZ
 DMZ pi hub
 
-> **AI disclosure:** this DMZ implementation was heavily AI-assisted. I used it to explore how we can Design DMZ
+De DMZ doet de **wifi onboarding** van de pico: hij stuurt de ssid + het wachtwoord over bluetooth (Nordic UART Service) naar de pico, de pico verbindt met het thuisnetwerk en zegt zijn ip terug. Daarna gaat alle data van de pico via **MQTT** naar de broker, niet meer via bluetooth.
 
-Receives Pico W data, puts it in a SQLite queue and forwards it to the MITM Worker. No MQTT here, only the Worker.
-
-## layout
+Bluetooth doet ie met [`nus-client-plus`](https://pypi.org/project/nus-client-plus/) van 3spress0 (import is `nus_client`).
 
 ```text
-app/       flask routes, sqlite queue, worker forwarder, bluetooth
-config.example.json
-deploy/    systemd unit, bluez drop-in
+dmz --bluetooth--> pico:  wifi,<ssid>,<wachtwoord>
+pico --> dmz:             ok,bezig / ok,wifi,<ip> / err,wifi,<wat>
+pico --wifi+mqtt--> broker:  pico/output  (data, hier komt de dmz niet meer aan te pas)
 ```
 
 ## run
 
 ```bash
 pip install -r requirements.txt
-cp config.example.json config.json   # base_url, hub_token en db_path invullen
-python app/main.py
+cp config.example.py config.py   # pico naam + wifi invullen (of leeg laten, dan vraagt ie t)
+python3 dmz.py
 ```
 
-Of gebruik de systemd service hieronder.
-
-## routes
-
-| Route | Method | What |
-|---|---|---|
-| `/sensor` | POST | Queue one worker payload |
-| `/health` | GET | Queue stats, last forward and bluetooth client |
-
-`/sensor` expects the same JSON as `POST /api/sensor-data` on the Worker. `request_id` must be a UUID, because the TiDB column is `uuid`. The queue is retried every 5 seconds; 4xx errors are marked `failed`, network/5xx errors are retried with backoff.
-
-## bluetooth (optioneel)
-
-De DMZ kan elke meting ook als 1 json-regel naar de tkinter app sturen. Het is one-way SPP: alleen de pi praat, de pc luistert. De worker blijft de echte opslag, bluetooth is alleen voor lokaal alarm.
-
-`config.json`:
-
-```json
-{
-	"bt_enabled": true,
-	"bt_channel": 1,
-	"bt_allowed_mac": "10:91:D1:52:5A:C5",
-	"bt_key": "verzin_een_lange_string"
-}
-```
-
-Laat de rest van `config.json` gewoon staan.
-
-BlueZ 5.82 op Debian 13 maakt pas een SDP socket als `bluetoothd` met `--compat` draait. Zonder dat kan Windows geen COM-poort maken. Doe dit een keer als root:
+Geen output? Eerst ff kijken of de pico te zien is:
 
 ```bash
-sudo mkdir -p /etc/systemd/system/bluetooth.service.d
-sudo cp deploy/bluetooth-compat.conf /etc/systemd/system/bluetooth.service.d/compat.conf
-sudo systemctl daemon-reload
-sudo systemctl restart bluetooth
-ls -l /run/sdp
+nus-client-plus --scan
 ```
 
-Pair een keer vanaf Windows:
+De pico moet in setup-mode staan: die adverteert als `PICO_setup_ble` zolang hij nog geen wifi heeft (of als `wifi.json` weg is).
+
+## wat de pico terug zegt
+
+| regel | betekenis |
+|---|---|
+| `ok,bezig` | pico heeft de gegevens, is nu aan het verbinden |
+| `ok,wifi,192.168.1.50` | gelukt, dit is zijn ip |
+| `err,wifi,geen verbinding` | wachtwoord fout of te ver weg, gewoon nog een keer proberen |
+| `err,onbekend,...` | geen `wifi,...` regel, pico snapte t niet |
+
+## pi klaarzetten
 
 ```bash
-bluetoothctl discoverable on
-bluetoothctl pairable on
-# windows > bluetooth > add device > DMZ
-bluetoothctl pairable off
-bluetoothctl discoverable off
+sudo systemctl enable --now bluetooth
+nus-client-plus --scan
 ```
 
-Windows maakt dan een `Standard Serial over Bluetooth link (COMx)` poort. In de tkinter app (andere repo, niet aangepast):
+`nus-client-plus` trekt SimplePyBLE erbij (BUSL-1.1, gratis voor niet-commercieel gebruik). De oude `bluez --compat` / `sdptool` truc is niet meer nodig, dat was voor de SPP COM-poort naar de tkinter app. Dit is BLE GATT.
 
-```python
-import json, serial, threading
+## wat er uit is
 
-BT_KEY = "verzin_een_lange_string"
+De flask routes, de sqlite queue en het doorsturen naar de MITM worker zijn eruit: de pico praat nu zelf met de broker via MQTT, dus de dmz zit niet meer in de datastroom. Die code staat nog in de git history (`git show 19a8451:dmz/wifi.py`) als we het ooit terug willen.
 
-def bt_lezer():
-    ser = serial.Serial("COM5", 115200, timeout=1) # jouw poort
-    while True:
-        regel = ser.readline().decode("utf-8", "replace").strip()
-        if not regel:
-            continue
-        try:
-            event = json.loads(regel)
-        except ValueError:
-            continue
-        if event.get("key") != BT_KEY or "message" not in event:
-            continue
-        root.after(0, log_gebeurtenis, event["message"])
+## nog doen
 
-threading.Thread(target=bt_lezer, daemon=True).start()
-```
-
-`pip install pyserial` aan de windows kant. De tkinter app moet ook eerst die indent/datetime bugs fixen, anders start ie sowieso niet.
-
-## systemd
-
-```bash
-mkdir -p ~/.config/systemd/user
-cp deploy/dmz.service ~/.config/systemd/user/dmz.service
-systemctl --user daemon-reload
-systemctl --user enable --now dmz
-sudo loginctl enable-linger $USER # start on boot without logging in
-systemctl --user status dmz
-```
+- als de MITM worker nog steeds gevoed moet worden, moet er ergens een MQTT -> worker bridge komen (op deze pi of bij de broker)
+- meerdere pico's onboarden: nu 1 naam per keer
+- tkinter app kan later hetzelfde trucje doen als deze dmz (zelfde nus-client)

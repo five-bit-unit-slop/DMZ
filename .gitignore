@@ -1,5 +1,2 @@
-config.json
-queue.db
-queue.db-shm
-queue.db-wal
+config.py
 __pycache__/
