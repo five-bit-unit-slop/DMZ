@@ -1,5 +1,5 @@
-dmz.env
+config.py
+__pycache__/
 queue.db
 queue.db-shm
 queue.db-wal
-__pycache__/
