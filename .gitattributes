@@ -1,0 +1,3 @@
+# ANSI art / motd must keep its exact bytes (LF, escape codes)
+deploy/motd -text
+*.ans -text
