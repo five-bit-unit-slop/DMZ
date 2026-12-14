@@ -1,0 +1,18 @@
+{
+	"pico_name": "PICO_setup_ble",
+	"scan_timeout": 12,
+	"wifi_ssid": "",
+	"wifi_password": "",
+
+	"mqtt_host": "localhost",
+	"mqtt_username": "",
+	"mqtt_password": "",
+	"topic": "pico/#",
+	"apparaat": "pico-001",
+	"sensoren": {"pir": "bool", "ldr": "raw"},
+	"batch_seconden": 5,
+	"stuur_alerts": true,
+
+	"server_url": "https://mitm-server.5bus.workers.dev/api/sensor-data",
+	"hub_token": "5bus_h_replace_me"
+}

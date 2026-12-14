@@ -15,7 +15,7 @@ pico --wifi+mqtt--> broker:  pico/output  (data, hier komt de dmz niet meer aan 
 
 ```bash
 pip install -r requirements.txt
-cp config.example.py config.py   # pico naam + wifi invullen (of leeg laten, dan vraagt ie t)
+cp config.example.json config.json   # pico naam + wifi invullen (of leeg laten, dan vraagt ie t)
 python3 dmz.py
 ```
 
@@ -49,8 +49,17 @@ nus-client-plus --scan
 
 De flask routes, de sqlite queue en het doorsturen naar de MITM worker zijn eruit: de pico praat nu zelf met de broker via MQTT, dus de dmz zit niet meer in de datastroom. Die code staat nog in de git history (`git show 19a8451:dmz/wifi.py`) als we het ooit terug willen.
 
+## mqtt -> mitm worker
+
+`bridge.py` leest mee met de broker (`mosquitto_sub`) en post de metingen in batches naar de worker. Zelfde `config.json` als `dmz.py`.
+
+```bash
+python3 bridge.py
+```
+
+De systemd units staan in `deploy/` (`dmz.service`, `mqtt-bridge.service`).
+
 ## nog doen
 
-- als de MITM worker nog steeds gevoed moet worden, moet er ergens een MQTT -> worker bridge komen (op deze pi of bij de broker)
 - meerdere pico's onboarden: nu 1 naam per keer
 - tkinter app kan later hetzelfde trucje doen als deze dmz (zelfde nus-client)

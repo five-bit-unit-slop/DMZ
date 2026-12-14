@@ -1,18 +1,20 @@
-#ballz
 # wifi onboarding: dmz stuurt ssid + wachtwoord over bluetooth naar de pico.
 # daarna gaat alle data via mqtt, bluetooth is alleen voor de setup.
-import config
+import json
+
 from nus_client import connect
+
+config = json.load(open("config.json")) # gewoon json, geen config.py geouwehoer
 
 
 def vraag_wifi():
-    if config.wifi_ssid:
-        ssid = config.wifi_ssid
+    if config["wifi_ssid"]:
+        ssid = config["wifi_ssid"]
     else:
         ssid = input("ssid: ")
 
-    if config.wifi_password:
-        wachtwoord = config.wifi_password
+    if config["wifi_password"]:
+        wachtwoord = config["wifi_password"]
     else:
         wachtwoord = input("wachtwoord: ")
 
@@ -50,9 +52,9 @@ def wacht_op_antwoord(conn): # de pico zegt ok,wifi,<ip> of err,...
 
 
 def onboarden(ssid, wachtwoord):
-    print("[BT] zoeken naar", config.pico_name)
+    print("[BT] zoeken naar", config["pico_name"])
 
-    with connect(name=config.pico_name, timeout=config.scan_timeout) as conn:
+    with connect(name=config["pico_name"], timeout=config["scan_timeout"]) as conn:
         print("[BT] verbonden, wifi sturen")
 
         conn.write("wifi," + ssid + "," + wachtwoord + "\n")
