@@ -36,6 +36,20 @@ cd /home/espress0/DMZ
 
 `dmz.py` vraagt het wachtwoord met `getpass`, dus het komt niet in `config.json` en niet in je shell history. `wifi_ssid` en `pico_name` staan wel gewoon in `config.json`.
 
+## config.nieuw.json van de pc overnemen
+
+De tkinter app maakt een `config.nieuw.json` met het hubtoken en de pico, maar zonder mqtt-wachtwoord. Die staat al op de pi. Kopieer het bestand naar de pi en draai daar:
+
+```bash
+scp config.nieuw.json espress0@dmz:/home/espress0/
+ssh espress0@dmz
+cd /home/espress0/DMZ
+python3 config_import.py /home/espress0/config.nieuw.json
+sudo systemctl restart mqtt-bridge
+```
+
+`config_import.py` neemt `mqtt_host`, `mqtt_username` en `mqtt_password` (en `wifi_ssid` voor de cli) over uit de bestaande `config.json`. Het hubtoken en de pico-gegevens komen uit het nieuwe bestand. Zet het bestand dus niet zomaar over `config.json` heen, dan is de bridge anoniem en weigert mosquitto.
+
 ## wat de pico terug zegt
 
 | regel | betekenis |
