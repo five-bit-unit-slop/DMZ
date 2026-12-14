@@ -8,7 +8,7 @@ De **wifi onboarding** gaat via bluetooth (Nordic UART Service). Dat doet nu de 
 ```text
 tkinter app --bluetooth--> pico:  wifi,<ssid>,<wachtwoord>
 pico --> app:                     ok,bezig / ok,wifi,<ip> / err,wifi,<wat>
-pico --wifi+mqtt--> broker:       pico/output
+pico --wifi+mqtt--> broker:       pico/<apparaat>/output
 bridge --https--> worker:         /api/sensor-data
 ```
 
@@ -27,6 +27,18 @@ tkinter app --bluetooth--> dmz: naam DMZ_setup_ble, zelfde json regel (fallback)
 ```
 
 De dmz merged de nieuwe config met de lokale `config.json`: `mqtt_host`, `mqtt_username` en `mqtt_password` (en `wifi_ssid` voor de cli) van de pi blijven staan, de rest (hubtoken, apparaat, sensoren, server_url) komt uit de app. Daarna herstart de bridge zichzelf. `config_import.py` bestaat nog voor handmatig inlezen, maar de app heeft het niet meer nodig.
+
+## meerdere pico's
+
+Elke pico heeft een eigen id: `pico-` + de unieke chip-id, bij het opstarten geprint op de console. Die id staat in het topic (`pico/<apparaat>/output`) en in het `device.id` van elke envelope naar de worker, dus metingen en alerts van pico's overschrijven elkaar niet.
+
+Meerdere pico's toestaan doe je in `config.json` op de pi, naast `apparaat` (dat blijft voor oude firmware die nog op `pico/output` post):
+
+```json
+"apparaten": ["pico-aaaa", "pico-bbbb"]
+```
+
+`bridge.py` accepteert alleen ids uit die lijst. Registreer elke pico onder dezelfde gateway in MITM met de sensoren `pir` (bool) en `ldr` (raw), en herstart daarna `bridge.py`. De topicnaam is geen authenticatie: iedereen die op de broker kan publishen kan elk toegestaan apparaat imiteren.
 
 De config gaat als plaintext json over je lan of ble. Doe dit alleen op een netwerk dat je vertrouwt; de mqtt-gegevens blijven op de pi en gaan niet mee terug.
 

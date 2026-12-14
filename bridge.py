@@ -18,7 +18,7 @@ sub = None
 DISCOVERY_MAGIC = b"DMZ_DISCOVER_V1"
 DISCOVERY_PORT = 5005
 
-metingen = {} # laatste waarde per sensor, groeit dus nooit
+metingen = {} # per pico, dan overschrijven ze elkaar niet
 laatste = {} # vorige waarde, voor de rising edge van de pir
 laatste_post = time.time()
 herstarten = False
@@ -119,33 +119,36 @@ def post(envelope):
 
 
 def stuur_metingen():
-    if not metingen:
-        return
+    for apparaat in list(metingen):
+        stuur_batch(apparaat)
+
+
+def stuur_batch(apparaat):
 
     payloads = {}
 
-    for sensor, waarde in metingen.items():
+    for sensor, waarde in metingen[apparaat].items():
         payloads[sensor] = {"sensor": sensor, "value": waarde, "unit": config["sensoren"][sensor]}
 
     envelope = {
         "version": "1.0",
         "request_id": str(uuid.uuid4()),
         "timestamp": nu(),
-        "device": {"id": config["apparaat"]},
+        "device": {"id": apparaat},
         "action": "sensor.measurement",
         "payloads": payloads
     }
 
     if post(envelope):
-        metingen.clear()
+        del metingen[apparaat]
 
 
-def stuur_alert(sensor, beschrijving):
+def stuur_alert(apparaat, sensor, beschrijving):
     envelope = {
         "version": "1.0",
         "request_id": str(uuid.uuid4()),
         "timestamp": nu(),
-        "device": {"id": config["apparaat"]},
+        "device": {"id": apparaat},
         "action": "sensor.alert",
         "payloads": {"1": {
             "sensor": sensor,
@@ -164,7 +167,16 @@ def verwerk(line):
     if not regel or "\t" not in regel:
         return
 
-    _, tekst = regel.split("\t", 1) # topic hebben we niet nodig, alles komt toch van pico/#
+    topic, tekst = regel.split("\t", 1)
+    delen = topic.split("/")
+    if topic == "pico/output": # oude firmware, alleen voor 1 pico
+        apparaat = config["apparaat"]
+    elif len(delen) == 3 and delen[0] == "pico" and delen[2] == "output":
+        apparaat = delen[1]
+        if not apparaat or apparaat not in config.get("apparaten", [config["apparaat"]]):
+            return
+    else:
+        return
 
     try:
         data = json.loads(tekst)
@@ -183,11 +195,11 @@ def verwerk(line):
         if isinstance(waarde, bool) or not isinstance(waarde, (int, float)): # worker wil echte nummers
             continue
 
-        if config["stuur_alerts"] and naam == "pir" and waarde == 1 and laatste.get(naam) != 1:
-            stuur_alert(naam, "beweging gedetecteerd door " + config["apparaat"])
+        if config["stuur_alerts"] and naam == "pir" and waarde == 1 and laatste.get((apparaat, naam)) != 1:
+            stuur_alert(apparaat, naam, "beweging gedetecteerd door " + apparaat)
 
-        laatste[naam] = waarde
-        metingen[naam] = waarde
+        laatste[apparaat, naam] = waarde
+        metingen.setdefault(apparaat, {})[naam] = waarde
 
 
 def herstart_bridge(): # nieuwe config binnen, main thread doet de execv

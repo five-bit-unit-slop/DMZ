@@ -8,6 +8,7 @@
 	"mqtt_password": "",
 	"topic": "pico/#",
 	"apparaat": "pico-001",
+	"apparaten": ["pico-aaaa", "pico-bbbb"],
 	"sensoren": {"pir": "bool", "ldr": "raw"},
 	"batch_seconden": 5,
 	"stuur_alerts": true,
