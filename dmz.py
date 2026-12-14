@@ -1,6 +1,10 @@
 # wifi onboarding: dmz stuurt ssid + wachtwoord over bluetooth naar de pico.
 # daarna gaat alle data via mqtt, bluetooth is alleen voor de setup.
+# het wachtwoord staat niet meer in config.json, die vraag ik elke keer.
+import getpass
 import json
+import sys
+import time
 
 from nus_client import connect
 
@@ -13,10 +17,7 @@ def vraag_wifi():
     else:
         ssid = input("ssid: ")
 
-    if config["wifi_password"]:
-        wachtwoord = config["wifi_password"]
-    else:
-        wachtwoord = input("wachtwoord: ")
+    wachtwoord = getpass.getpass("wachtwoord: ") # niet opslaan, alleen in geheugen
 
     return ssid, wachtwoord
 
@@ -62,6 +63,11 @@ def onboarden(ssid, wachtwoord):
 
 
 if __name__ == "__main__":
+    if not sys.stdin.isatty(): # systemd heeft geen toetsenbord
+        print("[DMZ] geen tty, gebruik onboarding_gui.py op je pc")
+        while True:
+            time.sleep(3600) # service blijft rustig hangen tot je m disablet
+
     ssid, wachtwoord = vraag_wifi()
 
     try:

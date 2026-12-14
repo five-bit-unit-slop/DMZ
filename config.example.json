@@ -2,7 +2,6 @@
 	"pico_name": "PICO_setup_ble",
 	"scan_timeout": 12,
 	"wifi_ssid": "",
-	"wifi_password": "",
 
 	"mqtt_host": "localhost",
 	"mqtt_username": "",
