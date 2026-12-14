@@ -1,46 +1,24 @@
 #ballz
-# pico --bluetooth (nus)--> dmz --wifi--> mitm worker
-import time
+# pico --bluetooth--> dmz --wifi--> mitm worker
+import asyncio
 
-import config
+import ble
 import wifi
-from nus_client import connect
 
 
-def lees(conn): # nus-client geeft een byte stream, dus zelf op newlines knippen
-    buffer = ""
-
-    while conn.is_connected():
-        data = conn.read(timeout=1.0)
-
-        if not data:
-            continue
-
-        buffer += data.decode("utf-8", "replace")
-
-        while "\n" in buffer:
-            regel, buffer = buffer.split("\n", 1)
-            regel = regel.strip()
-
-            if regel:
-                print("[BT]", regel)
-                wifi.doorsturen(regel)
-
-
-def loop():
+async def doorgeef():  # alles wat er via bluetooth binnenkomt over de wifi naar de worker
     while True:
-        print("[BT] zoeken naar", config.pico_name)
+        while ble.nieuw:
+            await asyncio.to_thread(wifi.doorsturen, ble.nieuw.pop(0))  # in een thread, anders staat de ble stil
+        await asyncio.sleep(0.5)
 
-        try:
-            with connect(name=config.pico_name, timeout=config.scan_timeout) as conn:
-                print("[BT] verbonden met", config.pico_name)
-                conn.write("interval," + str(config.meet_interval) + "\n")
-                lees(conn)
-        except Exception as e: # pico weg, bluez jank, whatever, we zoeken gewoon weer
-            print("[BT] klapte:", e)
 
-        time.sleep(5)
+async def main():
+    await asyncio.gather(ble.loop(), doorgeef())
 
 
 if __name__ == "__main__":
-    loop()
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("doei")
