@@ -1,4 +1,4 @@
-dmz.env
+config.json
 queue.db
 queue.db-shm
 queue.db-wal

@@ -1,14 +1,15 @@
 import json
-import os
 import queue
 import socket
 import threading
 import time
 
-BT_ENABLED = os.environ.get("BT_ENABLED", "0") == "1"
-BT_CHANNEL = int(os.environ.get("BT_CHANNEL", "1"))
-BT_ALLOWED_MAC = os.environ.get("BT_ALLOWED_MAC", "").upper()
-BT_KEY = os.environ.get("BT_KEY", "")
+config = json.load(open("config.json")) # zelfde bestand als recieve.py, boeien
+
+BT_ENABLED = config["bt_enabled"]
+BT_CHANNEL = config["bt_channel"]
+BT_ALLOWED_MAC = config["bt_allowed_mac"].upper()
+BT_KEY = config["bt_key"]
 
 events = queue.Queue(maxsize=100) # als de pc even weg is bewaren we een beetje
 BT_CLIENT = None

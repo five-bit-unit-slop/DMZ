@@ -1,5 +1,4 @@
 import json
-import os
 import sqlite3
 import time
 import uuid
@@ -8,9 +7,11 @@ from flask import request, jsonify
 
 import bt_send
 
-BASE_URL = os.environ.get("MITM_BASE_URL", "https://mitm-server.5bus.workers.dev").rstrip("/")
-HUB_TOKEN = os.environ.get("HUB_TOKEN", "")
-DB_PATH = os.environ.get("DMZ_DB", "queue.db")
+config = json.load(open("config.json")) # geen dmz.env geouwehoer meer, gewoon json
+
+BASE_URL = config["base_url"].rstrip("/")
+HUB_TOKEN = config["hub_token"]
+DB_PATH = config["db_path"]
 
 
 def init_db(): # make the queue table if its not there yet

@@ -9,19 +9,19 @@ Receives Pico W data, puts it in a SQLite queue and forwards it to the MITM Work
 
 ```text
 app/       flask routes, sqlite queue, worker forwarder, bluetooth
-deploy/    systemd unit, env example, bluez drop-in
+config.example.json
+deploy/    systemd unit, bluez drop-in
 ```
 
 ## run
 
 ```bash
 pip install -r requirements.txt
-export MITM_BASE_URL=https://mitm-server.5bus.workers.dev
-export HUB_TOKEN=5bus_h_...
+cp config.example.json config.json   # base_url, hub_token en db_path invullen
 python app/main.py
 ```
 
-Or copy `deploy/dmz.env.example` to `dmz.env`, fill it in and use the systemd service.
+Of gebruik de systemd service hieronder.
 
 ## routes
 
@@ -36,14 +36,18 @@ Or copy `deploy/dmz.env.example` to `dmz.env`, fill it in and use the systemd se
 
 De DMZ kan elke meting ook als 1 json-regel naar de tkinter app sturen. Het is one-way SPP: alleen de pi praat, de pc luistert. De worker blijft de echte opslag, bluetooth is alleen voor lokaal alarm.
 
-`dmz.env`:
+`config.json`:
 
-```bash
-BT_ENABLED=1
-BT_CHANNEL=1
-BT_ALLOWED_MAC=10:91:D1:52:5A:C5
-BT_KEY=verzin_een_lange_string
+```json
+{
+	"bt_enabled": true,
+	"bt_channel": 1,
+	"bt_allowed_mac": "10:91:D1:52:5A:C5",
+	"bt_key": "verzin_een_lange_string"
+}
 ```
+
+Laat de rest van `config.json` gewoon staan.
 
 BlueZ 5.82 op Debian 13 maakt pas een SDP socket als `bluetoothd` met `--compat` draait. Zonder dat kan Windows geen COM-poort maken. Doe dit een keer als root:
 
