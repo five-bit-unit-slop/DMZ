@@ -12,16 +12,35 @@ pico --wifi+mqtt--> broker:       pico/output
 bridge --https--> worker:         /api/sensor-data
 ```
 
-Bluetooth doet ie met [`nus-client-plus`](https://pypi.org/project/nus-client-plus/) van 3spress0 (import is `nus_client`).
+Bluetooth voor de pico doet de tkinter app met [`nus-client-plus`](https://pypi.org/project/nus-client-plus/) van 3spress0 (import is `nus_client`). De dmz zelf adverteert met [`nus-server`](https://pypi.org/project/nus-server/) (import is `nus_server`).
+
+## dmz config vanaf de app (zero-copy)
+
+Je hoeft geen bestand meer naar de pi te kopieren. `bridge.py` start altijd `onboarding_server.py` mee, die tegelijk op het netwerk en via bluetooth luistert. De tkinter app zoekt de dmz zodra je het DMZ HUB scherm opent en stuurt na het registreren van de hub de config automatisch.
+
+```text
+tkinter app --udp/5005--> dmz:  DMZ_SETUP_V1
+dmz --> app:                    {"service":"dmz-setup","ip":"...","port":5005,"ble":"DMZ_setup_ble"}
+tkinter app --tcp/5005--> dmz:  config als een json regel
+dmz --> app:                    ok,setup,<apparaat> / err,setup,<wat>
+tkinter app --bluetooth--> dmz: naam DMZ_setup_ble, zelfde json regel (fallback)
+```
+
+De dmz merged de nieuwe config met de lokale `config.json`: `mqtt_host`, `mqtt_username` en `mqtt_password` (en `wifi_ssid` voor de cli) van de pi blijven staan, de rest (hubtoken, apparaat, sensoren, server_url) komt uit de app. Daarna herstart de bridge zichzelf. `config_import.py` bestaat nog voor handmatig inlezen, maar de app heeft het niet meer nodig.
+
+De config gaat als plaintext json over je lan of ble. Doe dit alleen op een netwerk dat je vertrouwt; de mqtt-gegevens blijven op de pi en gaan niet mee terug.
 
 ## onboarding op je pc
 
+Dat doe je vanuit de tkinter app:
+
 ```bash
+cd ../TKinter-application
 pip install -r requirements.txt
-python3 onboarding_gui.py
+python3 main.py
 ```
 
-Vul de pico naam (standaard `PICO_setup_ble`), de ssid en het wachtwoord in. De app stuurt t via bluetooth en laat het ip zien. Het wachtwoord gaat nergens naar een bestand.
+Log in en ga naar **DMZ HUB**. De app zoekt de dmz op het netwerk en stuurt de config. Ziet hij geen dmz, gebruik dan onderaan **Zoek via bluetooth**. Daarna stuur je via **PICO SENSOR** de wifi naar de pico: vul de pico naam (standaard `PICO_setup_ble`), de ssid en het wachtwoord in. De app stuurt t via bluetooth en laat het ip zien. Het wachtwoord gaat nergens naar een bestand.
 
 De pico moet in setup-mode staan: die adverteert als `PICO_setup_ble` zolang hij nog geen wifi heeft (of als `wifi.json` weg is).
 
@@ -36,20 +55,6 @@ cd /home/espress0/DMZ
 
 `dmz.py` vraagt het wachtwoord met `getpass`, dus het komt niet in `config.json` en niet in je shell history. `wifi_ssid` en `pico_name` staan wel gewoon in `config.json`.
 
-## config.nieuw.json van de pc overnemen
-
-De tkinter app maakt een `config.nieuw.json` met het hubtoken en de pico, maar zonder mqtt-wachtwoord. Die staat al op de pi. Kopieer het bestand naar de pi en draai daar:
-
-```bash
-scp config.nieuw.json espress0@dmz:/home/espress0/
-ssh espress0@dmz
-cd /home/espress0/DMZ
-python3 config_import.py /home/espress0/config.nieuw.json
-sudo systemctl restart mqtt-bridge
-```
-
-`config_import.py` neemt `mqtt_host`, `mqtt_username` en `mqtt_password` (en `wifi_ssid` voor de cli) over uit de bestaande `config.json`. Het hubtoken en de pico-gegevens komen uit het nieuwe bestand. Zet het bestand dus niet zomaar over `config.json` heen, dan is de bridge anoniem en weigert mosquitto.
-
 ## wat de pico terug zegt
 
 | regel | betekenis |
@@ -62,9 +67,12 @@ sudo systemctl restart mqtt-bridge
 ## pi klaarzetten
 
 ```bash
-sudo systemctl enable --now bluetooth   # alleen nodig voor de cli onboarding op de pi
+sudo systemctl enable --now bluetooth   # nodig voor ble (bluez >= 5.50) en de cli onboarding
+pip install -r requirements.txt         # nus-client-plus + nus-server[linux] (trekt bless erbij)
 nus-client-plus --scan
 ```
+
+`bridge.py` start zelf de onboarding server (tcp/5005 + ble), er is dus geen extra systemd unit nodig. Let op dat `nus-server` in dezelfde python staat als de service (`/usr/bin/python3` in `deploy/mqtt-bridge.service`). Herstart `mqtt-bridge` na het installeren van de nieuwe packages (`systemctl --user restart mqtt-bridge` als je hem als user service draait).
 
 `nus-client-plus` trekt SimplePyBLE erbij (BUSL-1.1, gratis voor niet-commercieel gebruik). De oude `bluez --compat` / `sdptool` truc is niet meer nodig, dat was voor de SPP COM-poort naar de tkinter app. Dit is BLE GATT.
 
@@ -84,7 +92,7 @@ sudo systemctl disable --now dmz
 
 ## pico vindt de broker
 
-`bridge.py` luistert ook op udp/5005. De pico broadcast `DMZ_DISCOVER_V1` en krijgt het ip terug van de interface waar de vraag binnenkwam, dus een nieuw dhcp-ip van de pi maakt niet uit. Testen:
+`bridge.py` luistert ook op udp/5005. De pico broadcast `DMZ_DISCOVER_V1` en krijgt het ip terug van de interface waar de vraag binnenkwam, dus een nieuw dhcp-ip van de pi maakt niet uit. De tkinter app gebruikt dezelfde poort met `DMZ_SETUP_V1` om de dmz te vinden voor de config. Testen:
 
 ```bash
 python3 testing/discovery_probe.py                    # broadcast

@@ -1,1 +1,2 @@
 nus-client-plus
+nus-server[linux]

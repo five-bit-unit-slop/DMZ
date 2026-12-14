@@ -1,6 +1,8 @@
 import json
+import os
 import socket
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -8,7 +10,10 @@ import urllib.request
 import uuid
 from datetime import datetime, timezone
 
+import onboarding_server
+
 config = json.load(open("config.json")) # zelfde config als dmz.py
+sub = None
 
 DISCOVERY_MAGIC = b"DMZ_DISCOVER_V1"
 DISCOVERY_PORT = 5005
@@ -37,7 +42,7 @@ def discovery_server(): # pico vraagt waar de dmz is, wij antwoorden met ons ip
             print("[DISCOVERY] lezen lukt niet:", e)
             continue
 
-        if data.strip() != DISCOVERY_MAGIC:
+        if data.strip() not in (DISCOVERY_MAGIC, onboarding_server.SETUP_MAGIC):
             continue
 
         probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -50,11 +55,16 @@ def discovery_server(): # pico vraagt waar de dmz is, wij antwoorden met ons ip
         finally:
             probe.close()
 
-        if ip.startswith("127."): # loopback helpt de pico niet
-            continue
+        if data.strip() == DISCOVERY_MAGIC:
+            if ip.startswith("127."): # loopback helpt de pico niet
+                continue
+
+            antwoord = {"service": "dmz", "ip": ip, "mqtt_port": 1883}
+        else:
+            antwoord = {"service": "dmz-setup", "ip": ip, "port": onboarding_server.SETUP_PORT, "ble": onboarding_server.BLE_NAAM}
 
         try:
-            sock.sendto(json.dumps({"service": "dmz", "ip": ip, "mqtt_port": 1883}).encode("utf-8"), adres)
+            sock.sendto(json.dumps(antwoord).encode("utf-8"), adres)
             print("[DISCOVERY]", adres[0], "->", ip)
         except OSError as e:
             print("[DISCOVERY] antwoorden lukt niet:", e)
@@ -179,11 +189,23 @@ def verwerk(line):
         metingen[naam] = waarde
 
 
-def main():
-    global laatste_post
+def herstart_bridge(): # nieuwe config binnen, gewoon opnieuw starten
+    print("[BRIDGE] nieuwe config, herstarten")
 
-    threading.Thread(target=discovery_server, daemon=True).start()
+    try:
+        sub.terminate() # oude mosquitto_sub netjes weg
+    except Exception:
+        pass
+
+    os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
+
+
+def main():
+    global laatste_post, sub
+
     sub = luisteren()
+    onboarding_server.start(herstart_bridge) # netwerk + bluetooth setup staan beide aan
+    threading.Thread(target=discovery_server, daemon=True).start()
 
     for line in sub.stdout:
         verwerk(line)
