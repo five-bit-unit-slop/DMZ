@@ -1,78 +1,103 @@
 # DMZ
 DMZ pi hub
 
-> **AI disclosure:** deze rewrite is met een AI agent op Arena.ai gedaan (de oude flask/sqlite versie was ook zwaar ai, die is weg).
+> **AI disclosure:** this DMZ implementation was heavily AI-assisted. I used it to explore how we can Design DMZ
 
-De pico praat via bluetooth (BLE) met de DMZ. De DMZ hangt aan de wifi en stuurt alles door naar de MITM worker. Dus: **pico -> bluetooth -> DMZ -> wifi -> worker**. De pico hoeft zelf geen wifi meer te doen.
-
-Geen flask, geen sqlite queue, geen mqtt. Gewoon 3 kleine bestanden.
+Receives Pico W data, puts it in a SQLite queue and forwards it to the MITM Worker. No MQTT here, only the Worker.
 
 ## layout
 
 ```text
-dmz.py       main loop, bluetooth en wifi samen
-ble.py       zoeken, verbinden, notifies lezen, commando's terug schrijven
-wifi.py      payload maken en naar de worker posten
-deploy/      systemd unit
-testing/     fake pico, om te testen zonder hardware
-```
-
-## protocol
-
-De pico stuurt 1 meting per notify, als platte tekst, want de BLE MTU is maar 20 kut bytes:
-
-```text
-pir,1            # beweging
-pir,0            # geen beweging
-ldr,41233        # ldr waarde
-```
-
-De DMZ maakt daar een worker payload van (`sensor.alert` bij `pir,1`, anders `sensor.measurement`) en post hem naar `server_url`.
-
-Terug (dmz -> pico):
-
-```text
-interval,5       # pico gaat elke 5 seconden meten
+app/       flask routes, sqlite queue, worker forwarder, bluetooth
+deploy/    systemd unit, env example, bluez drop-in
 ```
 
 ## run
 
 ```bash
 pip install -r requirements.txt
-cp config.example.py config.py   # naam, uuids, worker url en token invullen
-python3 dmz.py
+export MITM_BASE_URL=https://mitm-server.5bus.workers.dev
+export HUB_TOKEN=5bus_h_...
+python app/main.py
 ```
 
-Zonder pico testen:
+Or copy `deploy/dmz.env.example` to `dmz.env`, fill it in and use the systemd service.
+
+## routes
+
+| Route | Method | What |
+|---|---|---|
+| `/sensor` | POST | Queue one worker payload |
+| `/health` | GET | Queue stats, last forward and bluetooth client |
+
+`/sensor` expects the same JSON as `POST /api/sensor-data` on the Worker. `request_id` must be a UUID, because the TiDB column is `uuid`. The queue is retried every 5 seconds; 4xx errors are marked `failed`, network/5xx errors are retried with backoff.
+
+## bluetooth (optioneel)
+
+De DMZ kan elke meting ook als 1 json-regel naar de tkinter app sturen. Het is one-way SPP: alleen de pi praat, de pc luistert. De worker blijft de echte opslag, bluetooth is alleen voor lokaal alarm.
+
+`dmz.env`:
 
 ```bash
-python3 testing/fake_pico.py     # doet alsof er een pico verbonden is
+BT_ENABLED=1
+BT_CHANNEL=1
+BT_ALLOWED_MAC=10:91:D1:52:5A:C5
+BT_KEY=verzin_een_lange_string
 ```
 
-## pi klaarzetten
-
-Bluetooth moet aan staan en de pi moet BLE centraal mogen zijn:
+BlueZ 5.82 op Debian 13 maakt pas een SDP socket als `bluetoothd` met `--compat` draait. Zonder dat kan Windows geen COM-poort maken. Doe dit een keer als root:
 
 ```bash
-sudo systemctl enable --now bluetooth
-python3 -c "import bleak; print('ok')"
+sudo mkdir -p /etc/systemd/system/bluetooth.service.d
+sudo cp deploy/bluetooth-compat.conf /etc/systemd/system/bluetooth.service.d/compat.conf
+sudo systemctl daemon-reload
+sudo systemctl restart bluetooth
+ls -l /run/sdp
 ```
 
-De oude `bluez --compat` / `sdptool` truc is niet meer nodig, dat was voor de SPP COM-poort naar de tkinter app. Dit is BLE GATT, dat werkt met stock bluez.
+Pair een keer vanaf Windows:
 
-Als user service:
+```bash
+bluetoothctl discoverable on
+bluetoothctl pairable on
+# windows > bluetooth > add device > DMZ
+bluetoothctl pairable off
+bluetoothctl discoverable off
+```
+
+Windows maakt dan een `Standard Serial over Bluetooth link (COMx)` poort. In de tkinter app (andere repo, niet aangepast):
+
+```python
+import json, serial, threading
+
+BT_KEY = "verzin_een_lange_string"
+
+def bt_lezer():
+    ser = serial.Serial("COM5", 115200, timeout=1) # jouw poort
+    while True:
+        regel = ser.readline().decode("utf-8", "replace").strip()
+        if not regel:
+            continue
+        try:
+            event = json.loads(regel)
+        except ValueError:
+            continue
+        if event.get("key") != BT_KEY or "message" not in event:
+            continue
+        root.after(0, log_gebeurtenis, event["message"])
+
+threading.Thread(target=bt_lezer, daemon=True).start()
+```
+
+`pip install pyserial` aan de windows kant. De tkinter app moet ook eerst die indent/datetime bugs fixen, anders start ie sowieso niet.
+
+## systemd
 
 ```bash
 mkdir -p ~/.config/systemd/user
 cp deploy/dmz.service ~/.config/systemd/user/dmz.service
 systemctl --user daemon-reload
 systemctl --user enable --now dmz
-sudo loginctl enable-linger $USER
-journalctl --user -u dmz -f
+sudo loginctl enable-linger $USER # start on boot without logging in
+systemctl --user status dmz
 ```
-
-## nog doen
-
-- meerdere pico's tegelijk: nu zoekt ie op 1 naam, dus 1 node. lijst namen + meerdere clients is de volgende stap
-- als de worker lang weg is (>100 metingen) pleuren we de oudste weg, geen echte queue meer
-- tkinter app eten nog: die leest nu de SPP stream, moet naar de worker api of naar de dmz
