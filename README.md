@@ -3,23 +3,23 @@ DMZ pi hub
 
 > **AI disclosure:** deze rewrite is met een AI agent op Arena.ai gedaan (de oude flask/sqlite versie was ook zwaar ai, die is weg).
 
-De pico praat via bluetooth (BLE) met de DMZ. De DMZ hangt aan de wifi en stuurt alles door naar de MITM worker. Dus: **pico -> bluetooth -> DMZ -> wifi -> worker**. De pico hoeft zelf geen wifi meer te doen.
+De pico praat via bluetooth (BLE, Nordic UART Service) met de DMZ. De DMZ hangt aan de wifi en stuurt alles door naar de MITM worker. Dus: **pico -> bluetooth -> DMZ -> wifi -> worker**. De pico hoeft zelf geen wifi meer te doen.
 
-Geen flask, geen sqlite queue, geen mqtt. Gewoon 3 kleine bestanden.
+Bluetooth doet ie met [`nus-client-plus`](https://pypi.org/project/nus-client-plus/) van 3spress0 (import is `nus_client`), niet meer met mijn eigen bleak gedoe. Geen flask, geen sqlite queue, geen mqtt.
 
 ## layout
 
 ```text
-dmz.py       main loop, bluetooth en wifi samen
-ble.py       zoeken, verbinden, notifies lezen, commando's terug schrijven
+dmz.py       main loop: nus-client zoeken/verbinden/lezen, door naar wifi
 wifi.py      payload maken en naar de worker posten
+config.example.py
 deploy/      systemd unit
-testing/     fake pico, om te testen zonder hardware
+testing/     fake pico, om de wifi kant te testen zonder hardware
 ```
 
 ## protocol
 
-De pico stuurt 1 meting per notify, als platte tekst, want de BLE MTU is maar 20 kut bytes:
+De pico stuurt 1 meting per regel, als platte tekst:
 
 ```text
 pir,1            # beweging
@@ -27,9 +27,9 @@ pir,0            # geen beweging
 ldr,41233        # ldr waarde
 ```
 
-De DMZ maakt daar een worker payload van (`sensor.alert` bij `pir,1`, anders `sensor.measurement`) en post hem naar `server_url`.
+De DMZ maakt daar een worker payload van (`sensor.alert` bij `pir,1`, anders `sensor.measurement`) en post hem naar `server_url`. nus-client levert een byte stream, dus de DMZ knipt zelf op `\n`.
 
-Terug (dmz -> pico):
+Terug (dmz -> pico), meteen na het verbinden:
 
 ```text
 interval,5       # pico gaat elke 5 seconden meten
@@ -39,26 +39,32 @@ interval,5       # pico gaat elke 5 seconden meten
 
 ```bash
 pip install -r requirements.txt
-cp config.example.py config.py   # naam, uuids, worker url en token invullen
+cp config.example.py config.py   # pico naam, worker url en token invullen
 python3 dmz.py
 ```
 
-Zonder pico testen:
+Zonder pico testen (alleen de wifi/worker kant):
 
 ```bash
-python3 testing/fake_pico.py     # doet alsof er een pico verbonden is
+python3 testing/fake_pico.py
+```
+
+## pico naam
+
+`pico_name` in `config.py` moet precies gelijk zijn aan `NUSServer(name=...)` in `PICO/main.py` (nu `PICO_setup_ble`). Weet je hem niet meer:
+
+```bash
+nus-client-plus --scan
 ```
 
 ## pi klaarzetten
 
-Bluetooth moet aan staan en de pi moet BLE centraal mogen zijn:
-
 ```bash
 sudo systemctl enable --now bluetooth
-python3 -c "import bleak; print('ok')"
+nus-client-plus --scan    # zie je de pico? dan is de adapter goed
 ```
 
-De oude `bluez --compat` / `sdptool` truc is niet meer nodig, dat was voor de SPP COM-poort naar de tkinter app. Dit is BLE GATT, dat werkt met stock bluez.
+`nus-client-plus` trekt SimplePyBLE erbij (BUSL-1.1, gratis voor niet-commercieel gebruik). De oude `bluez --compat` / `sdptool` truc is niet meer nodig, dat was voor de SPP COM-poort naar de tkinter app. Dit is BLE GATT.
 
 Als user service:
 
@@ -73,6 +79,6 @@ journalctl --user -u dmz -f
 
 ## nog doen
 
-- meerdere pico's tegelijk: nu zoekt ie op 1 naam, dus 1 node. lijst namen + meerdere clients is de volgende stap
+- meerdere pico's tegelijk: nu 1 naam, dus 1 node. lijst namen + meerdere connecties is de volgende stap
 - als de worker lang weg is (>100 metingen) pleuren we de oudste weg, geen echte queue meer
-- tkinter app eten nog: die leest nu de SPP stream, moet naar de worker api of naar de dmz
+- tkinter app: die leest nu de SPP stream, moet naar de worker api of naar de dmz

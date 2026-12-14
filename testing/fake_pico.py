@@ -1,25 +1,18 @@
-import asyncio
-import os
 import random
+import time
+
+import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))  # anders vind ie ble.py niet
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))  # anders vind ie wifi.py niet
 
-import ble
+import wifi  # noqa: E402
 
-
-async def nep_pico():  # doet alsof we een pico zijn, om dmz te testen zonder hardware
-    while True:
-        ble.nieuw.append("pir,1")
-        await asyncio.sleep(5)
-        ble.nieuw.append("pir,0")
-        await asyncio.sleep(5)
-        ble.nieuw.append("ldr," + str(random.randint(0, 65535)))
-        await asyncio.sleep(5)
-
-
-ble.loop = nep_pico
-
-from dmz import main  # pas hier importeren, anders start dmz al voordat we nep doen
-
-asyncio.run(main())
+# doet alsof de pico regeltjes stuurt, om de wifi kant te testen zonder bluetooth
+while True:
+    wifi.doorsturen("pir,1")
+    time.sleep(5)
+    wifi.doorsturen("pir,0")
+    time.sleep(5)
+    wifi.doorsturen("ldr," + str(random.randint(0, 65535)))
+    time.sleep(5)
