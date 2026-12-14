@@ -1,26 +1,27 @@
 # tkinter onboarding: vraagt om wifi en stuurt t via bluetooth naar de pico.
 # draait op je pc, dus de pi hoeft het wachtwoord niet te bewaren.
-import queue
+#imports
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
 
 from nus_client import connect
 
+#vars
 PICO_NAAM = "PICO_setup_ble" # hierop adverteert de pico in setup mode
 SCAN_TIMEOUT = 12
 WACHT_TIMEOUT = 45
 
-berichten = queue.Queue() # worker thread praat hierdoor met de ui
+berichten = [] # worker thread zet hier berichten in voor de ui
 bezig = False
 
-
-def log(tekst): # zet tekst in de queue voor de ui
-    berichten.put(("log", tekst))
+#functions
+def log(tekst): # zet tekst in de lijst voor de ui
+    berichten.append(("log", tekst))
 
 
 def klaar(ok, tekst): # onboarding is klaar (of mislukt)
-    berichten.put(("klaar", (ok, tekst)))
+    berichten.append(("klaar", (ok, tekst)))
 
 
 def lees_antwoord(conn): # de pico zegt ok,wifi,<ip> of err,...
@@ -102,14 +103,11 @@ def voeg_toe(tekst): # textbox is normaal read-only
     log_box.configure(state="disabled")
 
 
-def verwerk(): # haal berichten uit de queue op de tk thread
+def verwerk(): # haal berichten uit de lijst op de tk thread
     global bezig
 
-    while True:
-        try:
-            soort, data = berichten.get_nowait()
-        except queue.Empty:
-            break
+    while berichten:
+        soort, data = berichten.pop(0)
 
         if soort == "log":
             voeg_toe(data)
@@ -136,6 +134,7 @@ def sluiten():
     root.destroy()
 
 
+#gui
 if __name__ == "__main__":
     root = tk.Tk()
     root.title("Pico wifi onboarding")
