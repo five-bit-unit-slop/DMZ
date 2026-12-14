@@ -21,6 +21,7 @@ DISCOVERY_PORT = 5005
 metingen = {} # laatste waarde per sensor, groeit dus nooit
 laatste = {} # vorige waarde, voor de rising edge van de pir
 laatste_post = time.time()
+herstarten = False
 
 
 def discovery_server(): # pico vraagt waar de dmz is, wij antwoorden met ons ip
@@ -189,15 +190,15 @@ def verwerk(line):
         metingen[naam] = waarde
 
 
-def herstart_bridge(): # nieuwe config binnen, gewoon opnieuw starten
+def herstart_bridge(): # nieuwe config binnen, main thread doet de execv
+    global herstarten
+    herstarten = True
     print("[BRIDGE] nieuwe config, herstarten")
 
     try:
-        sub.terminate() # oude mosquitto_sub netjes weg
+        sub.terminate() # main krijgt eof en start daarna opnieuw
     except Exception:
         pass
-
-    os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
 
 
 def main():
@@ -213,6 +214,15 @@ def main():
         if time.time() - laatste_post >= config["batch_seconden"]: # 60 requests per minuut bij de worker, dus batchen
             stuur_metingen()
             laatste_post = time.time()
+
+    if herstarten:
+        try:
+            sub.wait(timeout=2) # ff wachten zodat ie geen zombie wordt
+        except subprocess.TimeoutExpired:
+            sub.kill()
+            sub.wait()
+
+        os.execv(sys.executable, [sys.executable, "-u", os.path.abspath(__file__)]) # -u anders blijven logs hangen
 
 
 if __name__ == "__main__":
