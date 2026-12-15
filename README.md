@@ -14,6 +14,16 @@ bridge --https--> worker:         /api/sensor-data
 
 Bluetooth voor de pico doet de tkinter app met [`nus-client-plus`](https://pypi.org/project/nus-client-plus/) van 3spress0 (import is `nus_client`). De dmz zelf adverteert met [`nus-server`](https://pypi.org/project/nus-server/) (import is `nus_server`).
 
+## deployen vanaf je pc
+
+De code op de pi werk je bij met de wizard uit [deploy_scripts](https://github.com/five-bit-unit-slop/deploy_scripts):
+
+```bash
+python deploy_dmz.py soft <gebruiker>@<adres>
+```
+
+Soft laat `config.json` en `.venv` staan, hard wist `~/DMZ` helemaal. De wizard vraagt zelf om de ssh-gegevens.
+
 ## dmz config vanaf de app (zero-copy)
 
 Je hoeft geen bestand meer naar de pi te kopieren. `bridge.py` start altijd `onboarding_server.py` mee, die tegelijk op het netwerk en via bluetooth luistert. De tkinter app zoekt de dmz zodra je het DMZ HUB scherm opent en stuurt na het registreren van de hub de config automatisch.
