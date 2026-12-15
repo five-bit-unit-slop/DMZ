@@ -110,7 +110,7 @@ sudo systemctl disable --now dmz
 
 ```bash
 python3 testing/discovery_probe.py                    # broadcast
-python3 testing/discovery_probe.py 10.60.0.116        # naar een specifiek ip
+python3 testing/discovery_probe.py 10.42.0.117        # naar een specifiek ip
 ```
 
 ## nog doen
