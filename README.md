@@ -104,7 +104,7 @@ sudo systemctl disable --now dmz
 
 ## pico vindt de broker
 
-`bridge.py` luistert ook op udp/5005. De pico broadcast `DMZ_DISCOVER_V1` en krijgt het ip terug van de interface waar de vraag binnenkwam, dus een nieuw dhcp-ip van de pi maakt niet uit. De tkinter app gebruikt dezelfde poort met `DMZ_SETUP_V1` om de dmz te vinden voor de config. Testen:
+`bridge.py` luistert ook op udp/5005. De pico broadcast `DMZ_DISCOVER_V1` en krijgt het ip terug van de interface waar de vraag binnenkwam, plus de mqtt-poort en de broker-login, dus een nieuw dhcp-ip van de pi maakt niet uit en de pico hoeft geen wachtwoord meer in z'n firmware te hebben. Let op: iedereen op de lan die dat bericht stuurt krijgt de login, dus het is geen geheim. De tkinter app gebruikt dezelfde poort met `DMZ_SETUP_V1` om de dmz te vinden voor de config. Testen:
 
 ```bash
 python3 testing/discovery_probe.py                    # broadcast

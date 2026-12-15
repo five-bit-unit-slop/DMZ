@@ -61,6 +61,10 @@ def discovery_server(): # pico vraagt waar de dmz is, wij antwoorden met ons ip
                 continue
 
             antwoord = {"service": "dmz", "ip": ip, "mqtt_port": 1883}
+
+            if config.get("mqtt_username"): # pico haalt z'n mqtt-login hier op, iedereen op de lan kan dit vragen
+                antwoord["mqtt_user"] = config["mqtt_username"]
+                antwoord["mqtt_password"] = config["mqtt_password"]
         else:
             antwoord = {"service": "dmz-setup", "ip": ip, "port": onboarding_server.SETUP_PORT, "ble": onboarding_server.BLE_NAAM}
 
