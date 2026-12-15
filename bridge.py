@@ -172,9 +172,12 @@ def verwerk(line):
     if topic == "pico/output": # oude firmware, alleen voor 1 pico
         apparaat = config["apparaat"]
     elif len(delen) == 3 and delen[0] == "pico" and delen[2] == "output":
-        apparaat = delen[1]
-        if not apparaat or apparaat not in config.get("apparaten", [config["apparaat"]]):
-            return
+        if "apparaten" in config: # meerdere pico's: alleen ids uit de lijst, topic-id is het device
+            apparaat = delen[1]
+            if not apparaat or apparaat not in config["apparaten"]:
+                return
+        else: # onboarding app: 1 pico, naam uit de config telt voor worker en overzicht
+            apparaat = config["apparaat"]
     else:
         return
 

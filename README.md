@@ -38,7 +38,7 @@ Meerdere pico's toestaan doe je in `config.json` op de pi, naast `apparaat` (dat
 "apparaten": ["pico-aaaa", "pico-bbbb"]
 ```
 
-`bridge.py` accepteert alleen ids uit die lijst. Registreer elke pico onder dezelfde gateway in MITM met de sensoren `pir` (bool) en `ldr` (raw), en herstart daarna `bridge.py`. De topicnaam is geen authenticatie: iedereen die op de broker kan publishen kan elk toegestaan apparaat imiteren.
+`bridge.py` accepteert dan alleen ids uit die lijst. Staat `apparaten` niet in de config (zoals bij de onboarding app), dan geldt de config voor 1 pico en worden al zijn topics onder `apparaat` gepost. Registreer elke pico onder dezelfde gateway in MITM met de sensoren `pir` (bool), `ldr` (raw) en `button` (bool), en herstart daarna `bridge.py`. De topicnaam is geen authenticatie: iedereen die op de broker kan publishen kan elk toegestaan apparaat imiteren.
 
 De config gaat als plaintext json over je lan of ble. Doe dit alleen op een netwerk dat je vertrouwt; de mqtt-gegevens blijven op de pi en gaan niet mee terug.
 
