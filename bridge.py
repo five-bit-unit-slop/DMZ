@@ -12,7 +12,10 @@ from datetime import datetime, timezone
 
 import onboarding_server
 
-config = json.load(open("config.json")) # zelfde config als dmz.py
+try:
+    config = json.load(open("config.json")) # zelfde config als dmz.py
+except FileNotFoundError: # hard reinstall: nog geen config, de onboarding moet toch kunnen
+    config = None
 sub = None
 
 DISCOVERY_MAGIC = b"DMZ_DISCOVER_V1"
@@ -62,7 +65,7 @@ def discovery_server(): # pico vraagt waar de dmz is, wij antwoorden met ons ip
 
             antwoord = {"service": "dmz", "ip": ip, "mqtt_port": 1883}
 
-            if config.get("mqtt_username"): # pico haalt z'n mqtt-login hier op, iedereen op de lan kan dit vragen
+            if config and config.get("mqtt_username"): # pico haalt z'n mqtt-login hier op, iedereen op de lan kan dit vragen
                 antwoord["mqtt_user"] = config["mqtt_username"]
                 antwoord["mqtt_password"] = config["mqtt_password"]
         else:
@@ -76,7 +79,7 @@ def discovery_server(): # pico vraagt waar de dmz is, wij antwoorden met ons ip
 
 
 def luisteren():
-    commando = ["mosquitto_sub", "-h", config["mqtt_host"], "-t", config["topic"], "-F", "%t\t%p"]
+    commando = ["mosquitto_sub", "-h", config.get("mqtt_host", "localhost"), "-t", config["topic"], "-F", "%t\t%p"]
 
     if config.get("mqtt_username"): # broker hier wil auth, anders is t anoniem
         commando += ["-u", config["mqtt_username"], "-P", config["mqtt_password"]]
@@ -222,6 +225,14 @@ def herstart_bridge(): # nieuwe config binnen, main thread doet de execv
 
 def main():
     global laatste_post, sub
+
+    if config is None: # geen config.json: wacht tot de onboarding er een neerzet
+        print("[BRIDGE] geen config.json, wacht op onboarding")
+        onboarding_server.start(lambda: os.execv(sys.executable, [sys.executable, "-u", os.path.abspath(__file__)]))
+        threading.Thread(target=discovery_server, daemon=True).start()
+
+        while True:
+            time.sleep(3600) # de callback hierboven herstart pas als de config er is
 
     sub = luisteren()
     onboarding_server.start(herstart_bridge) # netwerk + bluetooth setup staan beide aan

@@ -28,6 +28,8 @@ tkinter app --bluetooth--> dmz: naam DMZ_setup_ble, zelfde json regel (fallback)
 
 De dmz merged de nieuwe config met de lokale `config.json`: `mqtt_host`, `mqtt_username` en `mqtt_password` (en `wifi_ssid` voor de cli) van de pi blijven staan, de rest (hubtoken, apparaat, sensoren, server_url) komt uit de app. Daarna herstart de bridge zichzelf. `config_import.py` bestaat nog voor handmatig inlezen, maar de app heeft het niet meer nodig.
 
+Bestaat `config.json` nog niet (bijvoorbeeld na een harde reinstall), dan start `bridge.py` in wachtstand. De onboarding-server en discovery blijven dan bereikbaar tot de app een config stuurt. De mqtt-login moet je daarna nog zelf in `config.json` zetten; die kan de app niet voor je regelen.
+
 ## meerdere pico's
 
 Elke pico heeft een eigen id: `pico-` + de unieke chip-id, bij het opstarten geprint op de console. Die id staat in het topic (`pico/<apparaat>/output`) en in het `device.id` van elke envelope naar de worker, dus metingen en alerts van pico's overschrijven elkaar niet.

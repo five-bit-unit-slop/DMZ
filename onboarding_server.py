@@ -28,8 +28,11 @@ def apply_config(nieuw): # zelfde als config_import.py, maar dan vanuit de app
     if not isinstance(nieuw.get("sensoren"), dict) or not nieuw["sensoren"]:
         raise ValueError("sensoren mist")
 
-    with open("config.json", "r", encoding="utf-8") as file:
-        oud = json.load(file)
+    try:
+        with open("config.json", "r", encoding="utf-8") as file:
+            oud = json.load(file)
+    except FileNotFoundError: # hard reinstall: begin met een lege config
+        oud = {}
 
     for sleutel in ("mqtt_host", "mqtt_username", "mqtt_password"): # broker en inlog horen bij deze pi
         if sleutel in oud:
