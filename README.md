@@ -6,6 +6,8 @@ De DMZ is de hub tussen de pico en de MITM worker. De pico praat via **MQTT** me
 De **wifi onboarding** gaat via bluetooth (Nordic UART Service). Dat doet nu de tkinter app op je pc, niet de pi: dan hoeft de pi het wifi wachtwoord nergens te bewaren. De pico onthoudt het zelf in `wifi.json` (plaintext, maarja, microcontroller).
 
 ```text
+tkinter app --bluetooth--> pico:  broker,<json> (ip + mqtt-login van de dmz)
+pico --> app:                     ok,broker / err,broker,<wat>
 tkinter app --bluetooth--> pico:  wifi,<ssid>,<wachtwoord>
 pico --> app:                     ok,bezig / ok,wifi,<ip> / err,wifi,<wat>
 pico --wifi+mqtt--> broker:       pico/<apparaat>/output
@@ -52,7 +54,7 @@ Meerdere pico's toestaan doe je in `config.json` op de pi, naast `apparaat` (dat
 
 `bridge.py` accepteert dan alleen ids uit die lijst. Staat `apparaten` niet in de config (zoals bij de onboarding app), dan geldt de config voor 1 pico en worden al zijn topics onder `apparaat` gepost. Registreer elke pico onder dezelfde gateway in MITM met de sensoren `pir` (bool), `ldr` (raw) en `button` (bool), en herstart daarna `bridge.py`. De topicnaam is geen authenticatie: iedereen die op de broker kan publishen kan elk toegestaan apparaat imiteren.
 
-De config gaat als plaintext json over je lan of ble. Doe dit alleen op een netwerk dat je vertrouwt; de mqtt-gegevens blijven op de pi en gaan niet mee terug.
+De config gaat als plaintext json over je lan of ble. Doe dit alleen op een netwerk dat je vertrouwt; de config zelf bevat geen mqtt-gegevens, maar de app haalt de broker-login via discovery op en geeft die via ble aan de pico.
 
 ## onboarding op je pc
 
@@ -83,6 +85,7 @@ cd /home/espress0/DMZ
 
 | regel | betekenis |
 |---|---|
+| `ok,broker` | pico heeft de dmz-gegevens in `broker.json` bewaard |
 | `ok,bezig` | pico heeft de gegevens, is nu aan het verbinden |
 | `ok,wifi,192.168.1.50` | gelukt, dit is zijn ip |
 | `err,wifi,geen verbinding` | wachtwoord fout of te ver weg, gewoon nog een keer proberen |
@@ -116,7 +119,7 @@ sudo systemctl disable --now dmz
 
 ## pico vindt de broker
 
-`bridge.py` luistert ook op udp/5005. De pico broadcast `DMZ_DISCOVER_V1` en krijgt het ip terug van de interface waar de vraag binnenkwam, plus de mqtt-poort en de broker-login, dus een nieuw dhcp-ip van de pi maakt niet uit en de pico hoeft geen wachtwoord meer in z'n firmware te hebben. Let op: iedereen op de lan die dat bericht stuurt krijgt de login, dus het is geen geheim. De tkinter app gebruikt dezelfde poort met `DMZ_SETUP_V1` om de dmz te vinden voor de config. Testen:
+`bridge.py` luistert ook op udp/5005. De tkinter app broadcast `DMZ_DISCOVER_V1` en krijgt het ip terug van de interface waar de vraag binnenkwam, plus de mqtt-poort en de broker-login; die geeft de app tijdens de bluetooth onboarding aan de pico (`broker,<json>`), ook als de pc en pico op verschillende subnetten zitten. De pico broadcast `DMZ_DISCOVER_V1` zelf ook nog, met `broker.json` als cache, dus een nieuw dhcp-ip van de pi maakt niet uit en de pico hoeft geen wachtwoord meer in z'n firmware te hebben. Let op: iedereen op de lan die dat bericht stuurt krijgt de login, dus het is geen geheim. De tkinter app gebruikt dezelfde poort met `DMZ_SETUP_V1` om de dmz te vinden voor de config. Testen:
 
 ```bash
 python3 testing/discovery_probe.py                    # broadcast
